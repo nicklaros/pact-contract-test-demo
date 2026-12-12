@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pact-foundation/pact-go/v2/models"
 	"github.com/pact-foundation/pact-go/v2/provider"
@@ -60,6 +61,18 @@ func (suite *PactTestSuite) VerifyContract(t *testing.T, stateHandlers models.St
 		request.ConsumerVersionSelectors = []provider.Selector{
 			&provider.ConsumerVersionSelector{MainBranch: true},
 			&provider.ConsumerVersionSelector{DeployedOrReleased: true},
+		}
+
+		// Pending pacts: verify new pacts without failing the build on
+		// mismatch (set PACT_ENABLE_PENDING=true).
+		request.EnablePending = os.Getenv("PACT_ENABLE_PENDING") == "true"
+
+		// WIP pacts: also verify pacts from open feature branches, starting
+		// from the given RFC3339 date (set PACT_WIP_SINCE=2026-01-01T00:00:00Z).
+		if wipSince := os.Getenv("PACT_WIP_SINCE"); wipSince != "" {
+			if t, err := time.Parse(time.RFC3339, wipSince); err == nil {
+				request.IncludeWIPPactsSince = &t
+			}
 		}
 	} else {
 		request.PactFiles = pactFiles

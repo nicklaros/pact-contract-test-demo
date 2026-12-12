@@ -203,6 +203,31 @@ host-gateway` on the `pact-cli` containers instead of `host.docker.internal`.
    ./scripts/teardown.sh
    ```
 
+4. (Optional) Demonstrate the `can-i-deploy` CLI variants — `--main-branch`,
+   `--latest`, `--dry-run`, `--retry-while-unknown`, `--ignore`, and JSON
+   output — against the running broker:
+
+   ```bash
+   ./scripts/can-i-deploy-variants.sh
+   ```
+
+## Pending and WIP pacts
+
+The provider verification helper supports the broker's pending/WIP pact
+features via environment variables:
+
+- `PACT_ENABLE_PENDING=true` — verify *new* pacts but don't fail the build on
+  mismatch (the result is recorded as pending).
+- `PACT_WIP_SINCE=<RFC3339>` — also pull in pacts from open feature branches
+  since that date, so a branch being worked on doesn't break the build.
+
+Example:
+
+```bash
+PACT_ENABLE_PENDING=true PACT_WIP_SINCE=2026-01-01T00:00:00Z \
+  go test -run '^TestPactProvider$' -count 1 ./gateway
+```
+
 ## What each piece does
 
 - [docker-compose.yml](docker-compose.yml) — self-hosted Pact Broker (SQLite,
@@ -211,10 +236,14 @@ host-gateway` on the `pact-cli` containers instead of `host.docker.internal`.
   publish → verify-from-broker → record-deployment → can-i-deploy.
 - [scripts/breaking-demo.sh](scripts/breaking-demo.sh) — demonstrates a
   failing verification and a "no" from `can-i-deploy`.
+- [scripts/can-i-deploy-variants.sh](scripts/can-i-deploy-variants.sh) —
+  demonstrates `can-i-deploy` flags (`--main-branch`, `--latest`, `--dry-run`,
+  `--retry-while-unknown`, `--ignore`, `-o json`).
 - [common/test/test.go](common/test/test.go) — the provider-verification
   helper. When `PACT_BROKER_URL` is set it verifies from the broker using the
-  recommended selectors (`mainBranch`, `deployedOrReleased`) and publishes
-  results back; otherwise it falls back to the local `pacts/` files.
+  recommended selectors (`mainBranch`, `deployedOrReleased`), optionally with
+  pending/WIP pacts, and publishes results back; otherwise it falls back to the
+  local `pacts/` files.
 
 Notes:
 
