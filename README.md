@@ -224,6 +224,18 @@ host-gateway` on the `pact-cli` containers instead of `host.docker.internal`.
    pact triggers the webhook, and the deliveries are logged to
    `logs/webhook.log`.
 
+6. (Optional) Demonstrate the **release lifecycle** — `record-release`,
+   `record-support-ended`, and `record-undeployment` — using a fictional
+   `mobile_app` (released client) and `inventory_service`:
+
+   ```bash
+   ./scripts/release-lifecycle.sh
+   ```
+
+   Releases coexist (unlike deployments); ending support removes a released
+   version from verification; `record-undeployment` permanently removes an
+   instance from an environment.
+
 ## Pending and WIP pacts
 
 The provider verification helper supports the broker's pending/WIP pact
@@ -254,6 +266,8 @@ PACT_ENABLE_PENDING=true PACT_WIP_SINCE=2026-01-01T00:00:00Z \
   `--retry-while-unknown`, `--ignore`, `-o json`).
 - [scripts/webhook-demo.sh](scripts/webhook-demo.sh) — configures and triggers
   a `contract_published` webhook, delivered to [webhook-receiver/main.go](webhook-receiver/main.go).
+- [scripts/release-lifecycle.sh](scripts/release-lifecycle.sh) — demonstrates
+  `record-release`, `record-support-ended`, and `record-undeployment`.
 - [common/test/test.go](common/test/test.go) — the provider-verification
   helper. When `PACT_BROKER_URL` is set it verifies from the broker using the
   recommended selectors (`mainBranch`, `deployedOrReleased`), optionally with
