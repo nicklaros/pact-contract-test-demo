@@ -7,8 +7,8 @@ import (
 
 	"pact-contract-test-demo/common/test"
 
-	"github.com/pact-foundation/pact-go/v2/utils"
 	"github.com/pact-foundation/pact-go/v2/models"
+	"github.com/pact-foundation/pact-go/v2/utils"
 	"github.com/pact-foundation/pact-go/v2/version"
 	"github.com/stretchr/testify/assert"
 )

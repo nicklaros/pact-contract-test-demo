@@ -6,9 +6,11 @@
 fe service --> gateway service --
                                  \
                                    --> inventory service
+                                   \
+                                     --message--> analytics service
 ```
 
-The `fe` service ask product information to `gateway` service, which then fetch name of product from `product` service, and available stock from `inventory` service.
+The `fe` service ask product information to `gateway` service, which then fetch name of product from `product` service, and available stock from `inventory` service. The `gateway` service also emits a `product_resolved` message consumed by the `analytics` service (see [Message pacts](#message-pacts-async)).
 
 # Prerequisite
 
@@ -117,6 +119,50 @@ The `fe` service ask product information to `gateway` service, which then fetch 
    ```
 
    Now our test will succeed without having to run the world. It also good to know that our stub services are guaranteed to represent behaviour of the real service, so you can test with confidence.
+
+# Message pacts (async)
+
+Besides HTTP, Pact can contract-test **message** (async) interactions — a
+queue/pub-sub event producer and its consumer. This repo adds a
+`product_resolved` event emitted by `gateway_service` and consumed by a new
+`analytics_service`.
+
+1. Review the consumer test: [analytics/consumer_test.go](analytics/consumer_test.go).
+   It uses `message/v3.NewAsynchronousPact` and `AddAsynchronousMessage`, and
+   demonstrates **matchers** (`Like`) and a **generator** (`DateTimeGenerated`)
+   on the message body.
+
+2. Generate the message pact:
+
+   ```bash
+   go test -run ^TestMessageConsumer$ -count 1 ./analytics
+   ```
+
+   It produces [analytics/pacts/analytics_service-gateway_service.json](analytics/pacts/analytics_service-gateway_service.json).
+
+3. Verify the producer (`gateway_service`) satisfies the contract:
+
+   ```bash
+   go test -run ^TestMessageProvider$ -count 1 ./gateway
+   ```
+
+   The producer side is [gateway/message_provider_test.go](gateway/message_provider_test.go),
+   which maps the message description to a `message.Handler` that emits the
+   event.
+
+## Matchers and generators
+
+The HTTP `fe` consumer test and the message consumer test show Pact's flexible
+matching, so a contract is not over-specified:
+
+- `matchers.Like(...)` — match by type, not exact value (e.g. `"stock": Like(101)`).
+- `matchers.Regex(example, pattern)` — match a string against a pattern (e.g. the
+  error code `^C\d{3}$`).
+- `matchers.DateTimeGenerated(example, format)` — a generated value: the provider
+  supplies any timestamp matching the format; the exact value is not fixed.
+
+The matching rules are written into the pact files (`matchingRules` /
+`generators`), and the provider verifications assert against them.
 
 # Broker + can-i-deploy (full flow)
 

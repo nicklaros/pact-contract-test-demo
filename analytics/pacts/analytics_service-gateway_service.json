@@ -1,0 +1,89 @@
+{
+  "consumer": {
+    "name": "analytics_service"
+  },
+  "messages": [
+    {
+      "contents": {
+        "name": "The existing product with a wonderful name",
+        "productId": "TEST_EXISTING_PRODUCT",
+        "stock": 101,
+        "timestamp": "2026-12-12T08:00:00"
+      },
+      "description": "a product_resolved event",
+      "generators": {
+        "body": {
+          "$.timestamp": {
+            "format": "yyyy-MM-dd'T'HH:mm:ss",
+            "type": "DateTime"
+          }
+        }
+      },
+      "matchingRules": {
+        "body": {
+          "$.name": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.productId": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.stock": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "type"
+              }
+            ]
+          },
+          "$.timestamp": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "format": "yyyy-MM-dd'T'HH:mm:ss",
+                "match": "datetime"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "Content-Type": "application/json",
+        "contentType": "application/json",
+        "eventType": "product_resolved"
+      },
+      "providerStates": [
+        {
+          "name": "Product with id `TEST_EXISTING_PRODUCT` exists",
+          "params": {
+            "id": "TEST_EXISTING_PRODUCT"
+          }
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "pact-go": {
+      "version": "dev"
+    },
+    "pactRust": {
+      "ffi": "0.5.12",
+      "models": "1.3.16"
+    },
+    "pactSpecification": {
+      "version": "3.0.0"
+    }
+  },
+  "provider": {
+    "name": "gateway_service"
+  }
+}

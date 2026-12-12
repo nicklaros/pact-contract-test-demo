@@ -22,6 +22,14 @@
         "headers": {
           "Content-Type": "application/json"
         },
+        "matchingRules": {
+          "$.body.product.name": {
+            "match": "type"
+          },
+          "$.body.product.stock": {
+            "match": "type"
+          }
+        },
         "status": 200
       }
     },
@@ -43,6 +51,15 @@
         },
         "headers": {
           "Content-Type": "application/json"
+        },
+        "matchingRules": {
+          "$.body.error.code": {
+            "match": "regex",
+            "regex": "^C\\d{3}$"
+          },
+          "$.body.error.message": {
+            "match": "type"
+          }
         },
         "status": 404
       }
