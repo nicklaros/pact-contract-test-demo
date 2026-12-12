@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+package demo;
+
+option go_package = "pact-contract-test-demo/analytics/pb";
+
+// ProductResolved is emitted by gateway_service when a product lookup
+// succeeds, and consumed by analytics_service.
+message ProductResolved {
+  string product_id = 1;
+  string name = 2;
+  int32 stock = 3;
+}

@@ -150,6 +150,51 @@ queue/pub-sub event producer and its consumer. This repo adds a
    which maps the message description to a `message.Handler` that emits the
    event.
 
+## Protobuf message pact (plugin)
+
+Pact can also contract-test messages that are **protobuf-encoded** (not JSON),
+via the Pact Plugin Framework and the `protobuf` plugin. This repo adds a
+protobuf variant of the `product_resolved` event.
+
+Prerequisite: install the `protobuf` plugin so the native `pact_ffi` runtime
+can load it:
+
+```bash
+mkdir -p ~/.pact/plugins
+docker run --rm -v ~/.pact/plugins:/pact/.pact/plugins \
+  pactfoundation/pact-cli:latest \
+  /pact/bin/pact-plugin-cli install protobuf -v 0.8.1 -y
+```
+
+> On macOS (Apple Silicon), the Docker install places a Linux binary. Replace it
+> with the macOS binary:
+>
+> ```bash
+> gh release download -R pact-foundation/pact-protobuf-plugin v-0.8.1 -p '*macos-aarch64.gz'
+> gunzip -c pact-protobuf-plugin-macos-aarch64.gz > ~/.pact/plugins/protobuf-0.8.1/pact-protobuf-plugin
+> chmod +x ~/.pact/plugins/protobuf-0.8.1/pact-protobuf-plugin
+> ```
+
+1. Review the schema ([analytics/product_resolved.proto](analytics/product_resolved.proto))
+   and the consumer test ([analytics/protobuf_consumer_test.go](analytics/protobuf_consumer_test.go)).
+   It uses `message/v4.NewAsynchronousPact` + `.UsingPlugin(...)`.
+
+2. Generate the protobuf pact:
+
+   ```bash
+   go test -run ^TestProtobufMessageConsumer$ -count 1 ./analytics
+   ```
+
+   It produces [analytics/pacts/protobuf/analytics_service-gateway_service.json](analytics/pacts/protobuf/analytics_service-gateway_service.json).
+
+3. Verify the producer satisfies it (marshals the event to protobuf binary):
+
+   ```bash
+   go test -run ^TestProtobufMessageProvider$ -count 1 ./gateway
+   ```
+
+   The producer side is [gateway/protobuf_message_provider_test.go](gateway/protobuf_message_provider_test.go).
+
 ## Matchers and generators
 
 The HTTP `fe` consumer test and the message consumer test show Pact's flexible
