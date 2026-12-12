@@ -13,6 +13,10 @@ services:
       # container (which uses host.docker.internal). The broker matches the
       # incoming Host header against this list when generating HAL links.
       PACT_BROKER_BASE_URL: http://localhost:9292 http://host.docker.internal:9292
+      # The webhook demo delivers to a local HTTP receiver, so allow the http
+      # scheme (default is https-only) and the host.docker.internal host.
+      PACT_BROKER_WEBHOOK_SCHEME_WHITELIST: http https
+      PACT_BROKER_WEBHOOK_HOST_WHITELIST: host.docker.internal localhost
     volumes:
       - pact-broker-data:/tmp
 

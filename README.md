@@ -211,6 +211,19 @@ host-gateway` on the `pact-cli` containers instead of `host.docker.internal`.
    ./scripts/can-i-deploy-variants.sh
    ```
 
+5. (Optional) Demonstrate **webhooks**: configure a webhook that fires when a
+   pact is published, then trigger it and watch a local receiver log the
+   delivery:
+
+   ```bash
+   ./scripts/webhook-demo.sh
+   ```
+
+   This runs a tiny local receiver ([webhook-receiver/main.go](webhook-receiver/main.go))
+   and creates a `contract_published` webhook for `fe_service`. Re-publishing a
+   pact triggers the webhook, and the deliveries are logged to
+   `logs/webhook.log`.
+
 ## Pending and WIP pacts
 
 The provider verification helper supports the broker's pending/WIP pact
@@ -239,6 +252,8 @@ PACT_ENABLE_PENDING=true PACT_WIP_SINCE=2026-01-01T00:00:00Z \
 - [scripts/can-i-deploy-variants.sh](scripts/can-i-deploy-variants.sh) —
   demonstrates `can-i-deploy` flags (`--main-branch`, `--latest`, `--dry-run`,
   `--retry-while-unknown`, `--ignore`, `-o json`).
+- [scripts/webhook-demo.sh](scripts/webhook-demo.sh) — configures and triggers
+  a `contract_published` webhook, delivered to [webhook-receiver/main.go](webhook-receiver/main.go).
 - [common/test/test.go](common/test/test.go) — the provider-verification
   helper. When `PACT_BROKER_URL` is set it verifies from the broker using the
   recommended selectors (`mainBranch`, `deployedOrReleased`), optionally with
