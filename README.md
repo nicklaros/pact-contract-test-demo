@@ -117,3 +117,68 @@ The `fe` service ask product information to `gateway` service, which then fetch 
    ```
 
    Now our test will succeed without having to run the world. It also good to know that our stub services are guaranteed to represent behaviour of the real service, so you can test with confidence.
+
+# Broker + can-i-deploy (full flow)
+
+The steps above verify against local pact files. In a real CI/CD setup the
+contracts are published to a **Pact Broker**, providers verify against the
+broker, and `can-i-deploy` gates a release.
+
+Prerequisites: Docker Desktop (macOS; the scripts rely on
+`host.docker.internal`), `docker-compose`, and `go` (with pact-go libraries
+installed via `pact-go install`). On Linux you will need `extra_hosts:
+host-gateway` on the `pact-cli` containers instead of `host.docker.internal`.
+
+1. Run the full flow end-to-end (starts an open-source Pact Broker on SQLite,
+   publishes contracts, verifies providers, records deployments, and runs
+   `can-i-deploy`):
+
+   ```bash
+   ./scripts/broker-demo.sh
+   ```
+
+   You should see `Computer says yes` and exit code `0` at the end. The broker
+   UI is at http://localhost:9292 (`pact` / `mysecret`).
+
+2. Show the "Computer says no" case by publishing a contract that breaks
+   `fe_service`'s expectation of `gateway_service`:
+
+   ```bash
+   ./scripts/breaking-demo.sh
+   ```
+
+   This publishes a modified `fe -> gateway` contract (stock `101` -> `999`)
+   under a new consumer version, verifies `gateway_service` against it (which
+   fails), then shows `can-i-deploy` refusing to deploy that version.
+
+3. Stop the broker and any leftover stubs:
+
+   ```bash
+   ./scripts/teardown.sh
+   ```
+
+## What each piece does
+
+- [docker-compose.yml](docker-compose.yml) — self-hosted Pact Broker (SQLite,
+  basic auth).
+- [scripts/broker-demo.sh](scripts/broker-demo.sh) — orchestrates
+  publish → verify-from-broker → record-deployment → can-i-deploy.
+- [scripts/breaking-demo.sh](scripts/breaking-demo.sh) — demonstrates a
+  failing verification and a "no" from `can-i-deploy`.
+- [common/test/test.go](common/test/test.go) — the provider-verification
+  helper. When `PACT_BROKER_URL` is set it verifies from the broker using the
+  recommended selectors (`mainBranch`, `deployedOrReleased`) and publishes
+  results back; otherwise it falls back to the local `pacts/` files.
+
+Notes:
+
+- The broker is run on **SQLite**, which is only suitable for demos/CI. Use
+  Postgres for anything long-lived.
+- The demo records deployments for `product_service`, `inventory_service` and
+  `gateway_service`, then asks `can-i-deploy` for `fe_service`. The broker
+  resolves the dependency chain (fe → gateway → product/inventory) from the
+  published contracts, so it can answer the question for the top-level
+  consumer.
+- `can-i-merge` is **not** available in the open-source broker — it is a
+  PactFlow (paid) feature that requires a "main branch" model. Use
+  `can-i-deploy` with `--main-branch` as the closest OSS equivalent.
