@@ -195,6 +195,77 @@ docker run --rm -v ~/.pact/plugins:/pact/.pact/plugins \
 
    The producer side is [gateway/protobuf_message_provider_test.go](gateway/protobuf_message_provider_test.go).
 
+## gRPC pact (protobuf plugin)
+
+Pact can also contract-test a **gRPC** service. The `protobuf` plugin drives a
+gRPC mock transport, so the consumer test calls a real gRPC client.
+
+Prerequisite: same `protobuf` plugin install as above, plus `protoc-gen-go-grpc`
+(already a dependency of this repo's codegen).
+
+1. Review the schema ([grpcdemo/product.proto](grpcdemo/product.proto)) and the
+   consumer test ([grpcdemo/grpc_consumer_test.go](grpcdemo/grpc_consumer_test.go)).
+   It uses `message/v4.NewSynchronousPact` + `.UsingPlugin(protobuf)` +
+   `.StartTransport("grpc", ...)`.
+
+2. Generate the gRPC pact:
+
+   ```bash
+   go test -run ^TestGrpcConsumer$ -count 1 ./grpcdemo
+   ```
+
+   It produces [grpcdemo/pacts/grpc_consumer-grpc_provider.json](grpcdemo/pacts/grpc_consumer-grpc_provider.json).
+
+3. Verify the gRPC provider:
+
+   ```bash
+   go test -run ^TestGrpcProvider$ -count 1 ./grpcdemo
+   ```
+
+   The provider side ([grpcdemo/grpc_provider_test.go](grpcdemo/grpc_provider_test.go))
+   starts a real gRPC server and registers a `grpc` transport.
+
+## Avro HTTP pact (avro plugin)
+
+Pact can contract-test an **Avro-encoded** HTTP response. The `avro` plugin
+generates/matches the binary payload from an Avro schema.
+
+Prerequisite: install the `avro` plugin:
+
+```bash
+mkdir -p ~/.pact/plugins
+docker run --rm -v ~/.pact/plugins:/pact/.pact/plugins \
+  pactfoundation/pact-cli:latest \
+  /pact/bin/pact-plugin-cli install avro -v 0.1.4 -y
+```
+
+> On macOS (Apple Silicon), the Docker install places a Linux binary. Replace it
+> with the macOS binary:
+>
+> ```bash
+> gh release download -R hominux/pact-avro-plugin v0.1.4 -p '*osx-aarch64.gz'
+> gunzip -c pact-avro-plugin-osx-aarch64.gz > ~/.pact/plugins/avro-0.1.4/pact-avro-plugin
+> chmod +x ~/.pact/plugins/avro-0.1.4/pact-avro-plugin
+> ```
+
+1. Review the schema ([avrodemo/product.avsc](avrodemo/product.avsc)) and the
+   consumer test ([avrodemo/avro_consumer_test.go](avrodemo/avro_consumer_test.go)).
+   It uses `consumer.NewV4Pact` + `.UsingPlugin(avro)`.
+
+2. Generate the Avro pact:
+
+   ```bash
+   go test -run ^TestAvroHTTPConsumer$ -count 1 ./avrodemo
+   ```
+
+   It produces [avrodemo/pacts/avro_consumer-avro_provider.json](avrodemo/pacts/avro_consumer-avro_provider.json).
+
+3. Verify the Avro provider:
+
+   ```bash
+   go test -run ^TestAvroHTTPProvider$ -count 1 ./avrodemo
+   ```
+
 ## Matchers and generators
 
 The HTTP `fe` consumer test and the message consumer test show Pact's flexible

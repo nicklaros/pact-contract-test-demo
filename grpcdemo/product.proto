@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package demo;
+
+option go_package = "pact-contract-test-demo/grpcdemo/pb";
+
+// ProductService returns product information over gRPC.
+service ProductService {
+  rpc GetProduct(GetProductRequest) returns (GetProductResponse) {}
+}
+
+message GetProductRequest {
+  string id = 1;
+}
+
+message GetProductResponse {
+  string id = 1;
+  string name = 2;
+  int32 stock = 3;
+}

@@ -1,0 +1,130 @@
+{
+  "consumer": {
+    "name": "grpc_consumer"
+  },
+  "interactions": [
+    {
+      "description": "ProductService.GetProduct",
+      "interactionMarkup": {
+        "markup": "```protobuf\nmessage GetProductResponse {\n    string id = 1;\n    string name = 2;\n    int32 stock = 3;\n}\n```\n",
+        "markupType": "COMMON_MARK"
+      },
+      "pending": false,
+      "pluginConfiguration": {
+        "protobuf": {
+          "descriptorKey": "edf3c96fc64dc7514e32da583f3e817d",
+          "expectations": {
+            "request": {
+              "id": "notEmpty('TEST_EXISTING_PRODUCT')"
+            },
+            "response": {
+              "id": "notEmpty('TEST_EXISTING_PRODUCT')",
+              "name": "notEmpty('The existing product with a wonderful name')",
+              "stock": "matching(number, 101)"
+            }
+          },
+          "service": ".demo.ProductService/GetProduct"
+        }
+      },
+      "providerStates": [
+        {
+          "name": "Product with id `TEST_EXISTING_PRODUCT` exists"
+        }
+      ],
+      "request": {
+        "contents": {
+          "content": "ChVURVNUX0VYSVNUSU5HX1BST0RVQ1Q=",
+          "contentType": "application/protobuf;message=.demo.GetProductRequest",
+          "contentTypeHint": "BINARY",
+          "encoded": "base64"
+        },
+        "matchingRules": {
+          "body": {
+            "$.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "notEmpty"
+                }
+              ]
+            }
+          }
+        },
+        "metadata": {
+          "contentType": "application/protobuf;message=.demo.GetProductRequest"
+        }
+      },
+      "response": [
+        {
+          "contents": {
+            "content": "ChVURVNUX0VYSVNUSU5HX1BST0RVQ1QSKlRoZSBleGlzdGluZyBwcm9kdWN0IHdpdGggYSB3b25kZXJmdWwgbmFtZRhl",
+            "contentType": "application/protobuf;message=.demo.GetProductResponse",
+            "contentTypeHint": "BINARY",
+            "encoded": "base64"
+          },
+          "matchingRules": {
+            "body": {
+              "$.id": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "notEmpty"
+                  }
+                ]
+              },
+              "$.name": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "notEmpty"
+                  }
+                ]
+              },
+              "$.stock": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "number"
+                  }
+                ]
+              }
+            }
+          },
+          "metadata": {
+            "contentType": "application/protobuf;message=.demo.GetProductResponse"
+          }
+        }
+      ],
+      "transport": "grpc",
+      "type": "Synchronous/Messages"
+    }
+  ],
+  "metadata": {
+    "pact-go": {
+      "version": "dev"
+    },
+    "pactRust": {
+      "ffi": "0.5.12",
+      "mockserver": "0.5.12",
+      "models": "1.3.16"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    },
+    "plugins": [
+      {
+        "configuration": {
+          "edf3c96fc64dc7514e32da583f3e817d": {
+            "protoDescriptors": "CtQFCg1wcm9kdWN0LnByb3RvEgRkZW1vIiMKEUdldFByb2R1Y3RSZXF1ZXN0Eg4KAmlkGAEgASgJUgJpZCJOChJHZXRQcm9kdWN0UmVzcG9uc2USDgoCaWQYASABKAlSAmlkEhIKBG5hbWUYAiABKAlSBG5hbWUSFAoFc3RvY2sYAyABKAVSBXN0b2NrMlEKDlByb2R1Y3RTZXJ2aWNlEj8KCkdldFByb2R1Y3QSFy5kZW1vLkdldFByb2R1Y3RSZXF1ZXN0GhguZGVtby5HZXRQcm9kdWN0UmVzcG9uc2VCJVojcGFjdC1jb250cmFjdC10ZXN0LWRlbW8vZ3JwY2RlbW8vcGJKxQMKBhIEAAATAQoICgECEgMCAA0KCgoCBAASBAsADQEKCgoDBAABEgMLCBkKCwoEBAACABIDDAIQCgwKBQQAAgABEgMMCQsKDAoFBAACAAMSAwwODwoMCgUEAAIABRIDDAIICgoKAgQBEgQPABMBCgoKAwQBARIDDwgaCgsKBAQBAgASAxACEAoMCgUEAQIAARIDEAkLCgwKBQQBAgADEgMQDg8KDAoFBAECAAUSAxACCAoLCgQEAQIBEgMRAhIKDAoFBAECAQESAxEJDQoMCgUEAQIBAxIDERARCgwKBQQBAgEFEgMRAggKCwoEBAECAhIDEgISCgwKBQQBAgIBEgMSCA0KDAoFBAECAgMSAxIQEQoMCgUEAQICBRIDEgIHCkMKAgYAEgQHAAkBGjcgUHJvZHVjdFNlcnZpY2UgcmV0dXJucyBwcm9kdWN0IGluZm9ybWF0aW9uIG92ZXIgZ1JQQy4KCgoKAwYAARIDBwgWCgsKBAYAAgASAwgCQwoMCgUGAAIAARIDCAYQCgwKBQYAAgACEgMIESIKDAoFBgACAAMSAwgtPwoICgEIEgMEADoKCQoCCAsSAwQAOgoICgEMEgMAABJiBnByb3RvMw==",
+            "protoFile": "syntax = \"proto3\";\n\npackage demo;\n\noption go_package = \"pact-contract-test-demo/grpcdemo/pb\";\n\n// ProductService returns product information over gRPC.\nservice ProductService {\n  rpc GetProduct(GetProductRequest) returns (GetProductResponse) {}\n}\n\nmessage GetProductRequest {\n  string id = 1;\n}\n\nmessage GetProductResponse {\n  string id = 1;\n  string name = 2;\n  int32 stock = 3;\n}\n"
+          }
+        },
+        "name": "protobuf",
+        "version": "0.8.1"
+      }
+    ]
+  },
+  "provider": {
+    "name": "grpc_provider"
+  }
+}
