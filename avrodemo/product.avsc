@@ -1,0 +1,10 @@
+{
+    "type": "record",
+    "name": "Product",
+    "namespace": "demo",
+    "fields": [
+        {"name": "id", "type": "string"},
+        {"name": "name", "type": "string"},
+        {"name": "stock", "type": "int"}
+    ]
+}

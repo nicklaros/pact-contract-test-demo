@@ -42,8 +42,8 @@ func getExistingProduct(t *testing.T, pact *consumer.V2HTTPMockProvider) {
 			resp.JSONBody(matchers.StructMatcher{
 				"error": nil,
 				"product": matchers.StructMatcher{
-					"name":  "The existing product with a wonderful name",
-					"stock": 101,
+					"name":  matchers.Like("The existing product with a wonderful name"),
+					"stock": matchers.Like(101),
 				},
 			})
 		}).
@@ -77,8 +77,8 @@ func getNonExistingProduct(t *testing.T, pact *consumer.V2HTTPMockProvider) {
 		WillRespondWith(404, func(resp *consumer.V2ResponseBuilder) {
 			resp.JSONBody(matchers.StructMatcher{
 				"error": matchers.StructMatcher{
-					"code":    "C001",
-					"message": "product not found",
+					"code":    matchers.Regex("C001", `^C\d{3}$`),
+					"message": matchers.Like("product not found"),
 				},
 				"product": nil,
 			})

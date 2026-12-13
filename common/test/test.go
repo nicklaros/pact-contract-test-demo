@@ -1,41 +1,84 @@
 package test
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
 	"strings"
 	"testing"
 	"time"
 
-	"pact-contract-test-demo/common/pointer"
-
-	"github.com/pact-foundation/pact-go/dsl"
-	"github.com/pact-foundation/pact-go/types"
+	"github.com/pact-foundation/pact-go/v2/models"
+	"github.com/pact-foundation/pact-go/v2/provider"
 )
 
-func NewPactTestSuite(provider string) (*PactTestSuite, error) {
-	commitHash, err := getCommitHash()
-	if err != nil {
-		return nil, err
-	}
+// PactTestSuite verifies a provider against its consumers' contracts, either
+// from a Pact Broker or from local pact files when no broker is configured.
+type PactTestSuite struct {
+	Provider           string
+	ServiceHostBaseURL string
+	BrokerURL          string
+	BrokerUsername     string
+	BrokerPassword     string
+	ProviderVersion    string
+	ProviderBranch     string
+}
 
-	branch, err := getBranch()
-	if err != nil {
-		return nil, err
-	}
-
-	ci := strings.ToLower(os.Getenv("CI")) == "true"
-
+// NewPactTestSuite creates a suite for the given provider, reading broker
+// settings and git metadata from the environment.
+func NewPactTestSuite(providerName string) *PactTestSuite {
 	return &PactTestSuite{
-		CommitHash:         commitHash,
-		Branch:             branch,
+		Provider:           providerName,
 		ServiceHostBaseURL: getServiceHostBaseURL(),
 		BrokerURL:          getPactBrokerHost(),
-		Provider:           provider,
-		PactURLs:           getPactURLs(),
-		CI:                 ci,
-	}, nil
+		BrokerUsername:     getPactBrokerUsername(),
+		BrokerPassword:     getPactBrokerPassword(),
+		ProviderVersion:    getProviderVersion(),
+		ProviderBranch:     getProviderBranch(),
+	}
+}
+
+// VerifyContract verifies the provider. When a broker URL is configured,
+// contracts are fetched from the broker using the recommended selectors and
+// the results are published back. Otherwise the given local pact files are
+// used.
+func (suite *PactTestSuite) VerifyContract(t *testing.T, stateHandlers models.StateHandlers, pactFiles []string) error {
+	verifier := provider.NewVerifier()
+
+	request := provider.VerifyRequest{
+		ProviderBaseURL:      suite.ServiceHostBaseURL,
+		Provider:             suite.Provider,
+		ProviderVersion:      suite.ProviderVersion,
+		ProviderBranch:       suite.ProviderBranch,
+		StateHandlers:        stateHandlers,
+		DisableColoredOutput: true,
+	}
+
+	if suite.BrokerURL != "" {
+		request.BrokerURL = suite.BrokerURL
+		request.BrokerUsername = suite.BrokerUsername
+		request.BrokerPassword = suite.BrokerPassword
+		request.PublishVerificationResults = true
+		request.ConsumerVersionSelectors = []provider.Selector{
+			&provider.ConsumerVersionSelector{MainBranch: true},
+			&provider.ConsumerVersionSelector{DeployedOrReleased: true},
+		}
+
+		// Pending pacts: verify new pacts without failing the build on
+		// mismatch (set PACT_ENABLE_PENDING=true).
+		request.EnablePending = os.Getenv("PACT_ENABLE_PENDING") == "true"
+
+		// WIP pacts: also verify pacts from open feature branches, starting
+		// from the given RFC3339 date (set PACT_WIP_SINCE=2026-01-01T00:00:00Z).
+		if wipSince := os.Getenv("PACT_WIP_SINCE"); wipSince != "" {
+			if t, err := time.Parse(time.RFC3339, wipSince); err == nil {
+				request.IncludeWIPPactsSince = &t
+			}
+		}
+	} else {
+		request.PactFiles = pactFiles
+	}
+
+	return verifier.VerifyProvider(t, request)
 }
 
 func getServiceHostBaseURL() string {
@@ -44,20 +87,55 @@ func getServiceHostBaseURL() string {
 		port = "8087"
 	}
 
-	return fmt.Sprintf("http://localhost:%s", port)
+	return "http://localhost:" + port
 }
 
-func getServiceHost() string {
-	return fmt.Sprintf("%s/rpc", getServiceHostBaseURL())
-}
-
+// getPactBrokerHost returns the broker URL or an empty string when unset, so
+// callers can distinguish broker-based verification from local-file mode.
 func getPactBrokerHost() string {
-	url := os.Getenv("PACT_BROKER_URL")
-	if url == "" {
-		url = "http://localhost:9292"
+	return os.Getenv("PACT_BROKER_URL")
+}
+
+func getPactBrokerUsername() string {
+	username := os.Getenv("PACT_BROKER_USERNAME")
+	if username == "" {
+		username = "pact"
 	}
 
-	return url
+	return username
+}
+
+func getPactBrokerPassword() string {
+	password := os.Getenv("PACT_BROKER_PASSWORD")
+	if password == "" {
+		password = "mysecret"
+	}
+
+	return password
+}
+
+func getProviderVersion() string {
+	if version := os.Getenv("PACT_PROVIDER_VERSION"); version != "" {
+		return version
+	}
+
+	if hash, err := getCommitHash(); err == nil {
+		return hash
+	}
+
+	return "1.0.0"
+}
+
+func getProviderBranch() string {
+	if branch := os.Getenv("BRANCH_NAME"); branch != "" {
+		return branch
+	}
+
+	if branch, err := getBranch(); err == nil {
+		return branch
+	}
+
+	return "master"
 }
 
 func getCommitHash() (string, error) {
@@ -68,78 +146,8 @@ func getCommitHash() (string, error) {
 }
 
 func getBranch() (string, error) {
-	branch := os.Getenv("BRANCH_NAME")
-	if branch != "" {
-		return branch, nil
-	}
-
 	cmd := exec.Command("git", "rev-parse", "--abbrev-ref", "HEAD")
 	output, err := cmd.CombinedOutput()
 
 	return strings.TrimSpace(string(output)), err
-}
-
-func getPactURLs() []string {
-	pactURL := os.Getenv("PACT_URL")
-
-	if pactURL == "" {
-		return nil
-	}
-
-	return []string{
-		pactURL,
-	}
-}
-
-type PactTestSuite struct {
-	CommitHash         string
-	Branch             string
-	ServiceHostBaseURL string
-	BrokerURL          string
-	Provider           string
-	PactURLs           []string
-	CI                 bool
-}
-
-func (suite *PactTestSuite) VerifyContract(t *testing.T, stateHandlers types.StateHandlers) error {
-	pact := &dsl.Pact{
-		Provider: suite.Provider,
-	}
-
-	verifyRequest := types.VerifyRequest{
-		ProviderBaseURL:            suite.ServiceHostBaseURL,
-		ProviderVersion:            suite.CommitHash,
-		ProviderBranch:             suite.Branch,
-		PublishVerificationResults: suite.CI,
-		StateHandlers:              stateHandlers,
-	}
-
-	if suite.PactURLs != nil {
-		verifyRequest.PactURLs = suite.PactURLs
-	} else {
-		verifyRequest.BrokerURL = suite.BrokerURL
-		verifyRequest.EnablePending = true
-
-		// To enable the WIP pacts feature, you need to set the includeWipPactsSince field to the date from which you want to start using this feature. eg "2020-10-31".
-		// The date is required so that you don't suddenly start verifying 100 past feature pacts in your build all of a sudden.
-		//
-		// ref: https://docs.pact.io/pact_broker/advanced_topics/wip_pacts
-		verifyRequest.IncludeWIPPactsSince = pointer.Pointer(time.Date(2023, 07, 05, 00, 00, 00, 0, time.UTC))
-
-		verifyRequest.ConsumerVersionSelectors = []types.ConsumerVersionSelector{
-			{
-				MainBranch: true,
-			},
-			{
-				DeployedOrReleased: true,
-			},
-		}
-	}
-
-	fmt.Println(fmt.Printf("VERIFY CONTRACT: (provider_version=%s, provider_branch=%s, pact_urls=%s)", suite.CommitHash, suite.Branch, strings.Join(suite.PactURLs, ",")))
-
-	// Verify the Provider using published contracts on Pact Broker.
-	_, err := pact.VerifyProvider(t, verifyRequest)
-
-	return err
 }

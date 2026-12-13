@@ -6,9 +6,11 @@
 fe service --> gateway service --
                                  \
                                    --> inventory service
+                                   \
+                                     --message--> analytics service
 ```
 
-The `fe` service ask product information to `gateway` service, which then fetch name of product from `product` service, and available stock from `inventory` service.
+The `fe` service ask product information to `gateway` service, which then fetch name of product from `product` service, and available stock from `inventory` service. The `gateway` service also emits a `product_resolved` message consumed by the `analytics` service (see [Message pacts](#message-pacts-async)).
 
 # Prerequisite
 
@@ -117,3 +119,286 @@ The `fe` service ask product information to `gateway` service, which then fetch 
    ```
 
    Now our test will succeed without having to run the world. It also good to know that our stub services are guaranteed to represent behaviour of the real service, so you can test with confidence.
+
+# Message pacts (async)
+
+Besides HTTP, Pact can contract-test **message** (async) interactions — a
+queue/pub-sub event producer and its consumer. This repo adds a
+`product_resolved` event emitted by `gateway_service` and consumed by a new
+`analytics_service`.
+
+1. Review the consumer test: [analytics/consumer_test.go](analytics/consumer_test.go).
+   It uses `message/v3.NewAsynchronousPact` and `AddAsynchronousMessage`, and
+   demonstrates **matchers** (`Like`) and a **generator** (`DateTimeGenerated`)
+   on the message body.
+
+2. Generate the message pact:
+
+   ```bash
+   go test -run ^TestMessageConsumer$ -count 1 ./analytics
+   ```
+
+   It produces [analytics/pacts/analytics_service-gateway_service.json](analytics/pacts/analytics_service-gateway_service.json).
+
+3. Verify the producer (`gateway_service`) satisfies the contract:
+
+   ```bash
+   go test -run ^TestMessageProvider$ -count 1 ./gateway
+   ```
+
+   The producer side is [gateway/message_provider_test.go](gateway/message_provider_test.go),
+   which maps the message description to a `message.Handler` that emits the
+   event.
+
+## Protobuf message pact (plugin)
+
+Pact can also contract-test messages that are **protobuf-encoded** (not JSON),
+via the Pact Plugin Framework and the `protobuf` plugin. This repo adds a
+protobuf variant of the `product_resolved` event.
+
+Prerequisite: install the `protobuf` plugin so the native `pact_ffi` runtime
+can load it:
+
+```bash
+mkdir -p ~/.pact/plugins
+docker run --rm -v ~/.pact/plugins:/pact/.pact/plugins \
+  pactfoundation/pact-cli:latest \
+  /pact/bin/pact-plugin-cli install protobuf -v 0.8.1 -y
+```
+
+> On macOS (Apple Silicon), the Docker install places a Linux binary. Replace it
+> with the macOS binary:
+>
+> ```bash
+> gh release download -R pact-foundation/pact-protobuf-plugin v-0.8.1 -p '*macos-aarch64.gz'
+> gunzip -c pact-protobuf-plugin-macos-aarch64.gz > ~/.pact/plugins/protobuf-0.8.1/pact-protobuf-plugin
+> chmod +x ~/.pact/plugins/protobuf-0.8.1/pact-protobuf-plugin
+> ```
+
+1. Review the schema ([analytics/product_resolved.proto](analytics/product_resolved.proto))
+   and the consumer test ([analytics/protobuf_consumer_test.go](analytics/protobuf_consumer_test.go)).
+   It uses `message/v4.NewAsynchronousPact` + `.UsingPlugin(...)`.
+
+2. Generate the protobuf pact:
+
+   ```bash
+   go test -run ^TestProtobufMessageConsumer$ -count 1 ./analytics
+   ```
+
+   It produces [analytics/pacts/protobuf/analytics_service-gateway_service.json](analytics/pacts/protobuf/analytics_service-gateway_service.json).
+
+3. Verify the producer satisfies it (marshals the event to protobuf binary):
+
+   ```bash
+   go test -run ^TestProtobufMessageProvider$ -count 1 ./gateway
+   ```
+
+   The producer side is [gateway/protobuf_message_provider_test.go](gateway/protobuf_message_provider_test.go).
+
+## gRPC pact (protobuf plugin)
+
+Pact can also contract-test a **gRPC** service. The `protobuf` plugin drives a
+gRPC mock transport, so the consumer test calls a real gRPC client.
+
+Prerequisite: same `protobuf` plugin install as above, plus `protoc-gen-go-grpc`
+(already a dependency of this repo's codegen).
+
+1. Review the schema ([grpcdemo/product.proto](grpcdemo/product.proto)) and the
+   consumer test ([grpcdemo/grpc_consumer_test.go](grpcdemo/grpc_consumer_test.go)).
+   It uses `message/v4.NewSynchronousPact` + `.UsingPlugin(protobuf)` +
+   `.StartTransport("grpc", ...)`.
+
+2. Generate the gRPC pact:
+
+   ```bash
+   go test -run ^TestGrpcConsumer$ -count 1 ./grpcdemo
+   ```
+
+   It produces [grpcdemo/pacts/grpc_consumer-grpc_provider.json](grpcdemo/pacts/grpc_consumer-grpc_provider.json).
+
+3. Verify the gRPC provider:
+
+   ```bash
+   go test -run ^TestGrpcProvider$ -count 1 ./grpcdemo
+   ```
+
+   The provider side ([grpcdemo/grpc_provider_test.go](grpcdemo/grpc_provider_test.go))
+   starts a real gRPC server and registers a `grpc` transport.
+
+## Avro HTTP pact (avro plugin)
+
+Pact can contract-test an **Avro-encoded** HTTP response. The `avro` plugin
+generates/matches the binary payload from an Avro schema.
+
+Prerequisite: install the `avro` plugin:
+
+```bash
+mkdir -p ~/.pact/plugins
+docker run --rm -v ~/.pact/plugins:/pact/.pact/plugins \
+  pactfoundation/pact-cli:latest \
+  /pact/bin/pact-plugin-cli install avro -v 0.1.4 -y
+```
+
+> On macOS (Apple Silicon), the Docker install places a Linux binary. Replace it
+> with the macOS binary:
+>
+> ```bash
+> gh release download -R hominux/pact-avro-plugin v0.1.4 -p '*osx-aarch64.gz'
+> gunzip -c pact-avro-plugin-osx-aarch64.gz > ~/.pact/plugins/avro-0.1.4/pact-avro-plugin
+> chmod +x ~/.pact/plugins/avro-0.1.4/pact-avro-plugin
+> ```
+
+1. Review the schema ([avrodemo/product.avsc](avrodemo/product.avsc)) and the
+   consumer test ([avrodemo/avro_consumer_test.go](avrodemo/avro_consumer_test.go)).
+   It uses `consumer.NewV4Pact` + `.UsingPlugin(avro)`.
+
+2. Generate the Avro pact:
+
+   ```bash
+   go test -run ^TestAvroHTTPConsumer$ -count 1 ./avrodemo
+   ```
+
+   It produces [avrodemo/pacts/avro_consumer-avro_provider.json](avrodemo/pacts/avro_consumer-avro_provider.json).
+
+3. Verify the Avro provider:
+
+   ```bash
+   go test -run ^TestAvroHTTPProvider$ -count 1 ./avrodemo
+   ```
+
+## Matchers and generators
+
+The HTTP `fe` consumer test and the message consumer test show Pact's flexible
+matching, so a contract is not over-specified:
+
+- `matchers.Like(...)` — match by type, not exact value (e.g. `"stock": Like(101)`).
+- `matchers.Regex(example, pattern)` — match a string against a pattern (e.g. the
+  error code `^C\d{3}$`).
+- `matchers.DateTimeGenerated(example, format)` — a generated value: the provider
+  supplies any timestamp matching the format; the exact value is not fixed.
+
+The matching rules are written into the pact files (`matchingRules` /
+`generators`), and the provider verifications assert against them.
+
+# Broker + can-i-deploy (full flow)
+
+The steps above verify against local pact files. In a real CI/CD setup the
+contracts are published to a **Pact Broker**, providers verify against the
+broker, and `can-i-deploy` gates a release.
+
+Prerequisites: Docker Desktop (macOS; the scripts rely on
+`host.docker.internal`), `docker-compose`, and `go` (with pact-go libraries
+installed via `pact-go install`). On Linux you will need `extra_hosts:
+host-gateway` on the `pact-cli` containers instead of `host.docker.internal`.
+
+1. Run the full flow end-to-end (starts an open-source Pact Broker on SQLite,
+   publishes contracts, verifies providers, records deployments, and runs
+   `can-i-deploy`):
+
+   ```bash
+   ./scripts/broker-demo.sh
+   ```
+
+   You should see `Computer says yes` and exit code `0` at the end. The broker
+   UI is at http://localhost:9292 (`pact` / `mysecret`).
+
+2. Show the "Computer says no" case by publishing a contract that breaks
+   `fe_service`'s expectation of `gateway_service`:
+
+   ```bash
+   ./scripts/breaking-demo.sh
+   ```
+
+   This publishes a modified `fe -> gateway` contract (stock `101` -> `999`)
+   under a new consumer version, verifies `gateway_service` against it (which
+   fails), then shows `can-i-deploy` refusing to deploy that version.
+
+3. Stop the broker and any leftover stubs:
+
+   ```bash
+   ./scripts/teardown.sh
+   ```
+
+4. (Optional) Demonstrate the `can-i-deploy` CLI variants — `--main-branch`,
+   `--latest`, `--dry-run`, `--retry-while-unknown`, `--ignore`, and JSON
+   output — against the running broker:
+
+   ```bash
+   ./scripts/can-i-deploy-variants.sh
+   ```
+
+5. (Optional) Demonstrate **webhooks**: configure a webhook that fires when a
+   pact is published, then trigger it and watch a local receiver log the
+   delivery:
+
+   ```bash
+   ./scripts/webhook-demo.sh
+   ```
+
+   This runs a tiny local receiver ([webhook-receiver/main.go](webhook-receiver/main.go))
+   and creates a `contract_published` webhook for `fe_service`. Re-publishing a
+   pact triggers the webhook, and the deliveries are logged to
+   `logs/webhook.log`.
+
+6. (Optional) Demonstrate the **release lifecycle** — `record-release`,
+   `record-support-ended`, and `record-undeployment` — using a fictional
+   `mobile_app` (released client) and `inventory_service`:
+
+   ```bash
+   ./scripts/release-lifecycle.sh
+   ```
+
+   Releases coexist (unlike deployments); ending support removes a released
+   version from verification; `record-undeployment` permanently removes an
+   instance from an environment.
+
+## Pending and WIP pacts
+
+The provider verification helper supports the broker's pending/WIP pact
+features via environment variables:
+
+- `PACT_ENABLE_PENDING=true` — verify *new* pacts but don't fail the build on
+  mismatch (the result is recorded as pending).
+- `PACT_WIP_SINCE=<RFC3339>` — also pull in pacts from open feature branches
+  since that date, so a branch being worked on doesn't break the build.
+
+Example:
+
+```bash
+PACT_ENABLE_PENDING=true PACT_WIP_SINCE=2026-01-01T00:00:00Z \
+  go test -run '^TestPactProvider$' -count 1 ./gateway
+```
+
+## What each piece does
+
+- [docker-compose.yml](docker-compose.yml) — self-hosted Pact Broker (SQLite,
+  basic auth).
+- [scripts/broker-demo.sh](scripts/broker-demo.sh) — orchestrates
+  publish → verify-from-broker → record-deployment → can-i-deploy.
+- [scripts/breaking-demo.sh](scripts/breaking-demo.sh) — demonstrates a
+  failing verification and a "no" from `can-i-deploy`.
+- [scripts/can-i-deploy-variants.sh](scripts/can-i-deploy-variants.sh) —
+  demonstrates `can-i-deploy` flags (`--main-branch`, `--latest`, `--dry-run`,
+  `--retry-while-unknown`, `--ignore`, `-o json`).
+- [scripts/webhook-demo.sh](scripts/webhook-demo.sh) — configures and triggers
+  a `contract_published` webhook, delivered to [webhook-receiver/main.go](webhook-receiver/main.go).
+- [scripts/release-lifecycle.sh](scripts/release-lifecycle.sh) — demonstrates
+  `record-release`, `record-support-ended`, and `record-undeployment`.
+- [common/test/test.go](common/test/test.go) — the provider-verification
+  helper. When `PACT_BROKER_URL` is set it verifies from the broker using the
+  recommended selectors (`mainBranch`, `deployedOrReleased`), optionally with
+  pending/WIP pacts, and publishes results back; otherwise it falls back to the
+  local `pacts/` files.
+
+Notes:
+
+- The broker is run on **SQLite**, which is only suitable for demos/CI. Use
+  Postgres for anything long-lived.
+- The demo records deployments for `product_service`, `inventory_service` and
+  `gateway_service`, then asks `can-i-deploy` for `fe_service`. The broker
+  resolves the dependency chain (fe → gateway → product/inventory) from the
+  published contracts, so it can answer the question for the top-level
+  consumer.
+- `can-i-merge` is **not** available in the open-source broker — it is a
+  PactFlow (paid) feature that requires a "main branch" model. Use
+  `can-i-deploy` with `--main-branch` as the closest OSS equivalent.

@@ -3,14 +3,24 @@ package main
 import (
 	"fmt"
 	"net/http"
+	"os"
 
 	"pact-contract-test-demo/common"
 
 	"github.com/gin-gonic/gin"
 )
 
-var productServiceBaseURL = "http://localhost:8082"   // adjust port if needed
-var inventoryServiceBaseURL = "http://localhost:8083" // adjust port if needed
+// Downstream service URLs, overridable via env so the provider tests can point
+// at stub services on different ports without code changes.
+var productServiceBaseURL = envOr("PRODUCT_SERVICE_URL", "http://localhost:8082")
+var inventoryServiceBaseURL = envOr("INVENTORY_SERVICE_URL", "http://localhost:8083")
+
+func envOr(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
 
 func main() {
 	runService(common.GetPortFromEnvVar(8081))

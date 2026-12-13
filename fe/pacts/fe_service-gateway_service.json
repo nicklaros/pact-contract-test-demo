@@ -5,6 +5,7 @@
   "interactions": [
     {
       "description": "A request to get product with id `TEST_EXISTING_PRODUCT`",
+      "providerState": "Product with id `TEST_EXISTING_PRODUCT` exists",
       "request": {
         "method": "GET",
         "path": "/",
@@ -21,11 +22,20 @@
         "headers": {
           "Content-Type": "application/json"
         },
+        "matchingRules": {
+          "$.body.product.name": {
+            "match": "type"
+          },
+          "$.body.product.stock": {
+            "match": "type"
+          }
+        },
         "status": 200
       }
     },
     {
       "description": "A request to get product with id `TEST_NONEXISTING_PRODUCT`",
+      "providerState": "Product with id `TEST_NONEXISTING_PRODUCT` not exists",
       "request": {
         "method": "GET",
         "path": "/",
@@ -42,15 +52,27 @@
         "headers": {
           "Content-Type": "application/json"
         },
+        "matchingRules": {
+          "$.body.error.code": {
+            "match": "regex",
+            "regex": "^C\\d{3}$"
+          },
+          "$.body.error.message": {
+            "match": "type"
+          }
+        },
         "status": 404
       }
     }
   ],
   "metadata": {
+    "pact-go": {
+      "version": "dev"
+    },
     "pactRust": {
-      "ffi": "0.4.23",
-      "mockserver": "1.2.10",
-      "models": "1.2.5"
+      "ffi": "0.5.12",
+      "mockserver": "2.2.6",
+      "models": "1.3.16"
     },
     "pactSpecification": {
       "version": "2.0.0"

@@ -1,0 +1,94 @@
+{
+  "consumer": {
+    "name": "analytics_service"
+  },
+  "interactions": [
+    {
+      "contents": {
+        "content": "ChVURVNUX0VYSVNUSU5HX1BST0RVQ1QSKlRoZSBleGlzdGluZyBwcm9kdWN0IHdpdGggYSB3b25kZXJmdWwgbmFtZRhl",
+        "contentType": "application/protobuf;message=.demo.ProductResolved",
+        "contentTypeHint": "BINARY",
+        "encoded": "base64"
+      },
+      "description": "a protobuf product_resolved event",
+      "interactionMarkup": {
+        "markup": "```protobuf\nmessage ProductResolved {\n    string product_id = 1;\n    string name = 2;\n    int32 stock = 3;\n}\n```\n",
+        "markupType": "COMMON_MARK"
+      },
+      "matchingRules": {
+        "body": {
+          "$.name": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "notEmpty"
+              }
+            ]
+          },
+          "$.product_id": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "notEmpty"
+              }
+            ]
+          },
+          "$.stock": {
+            "combine": "AND",
+            "matchers": [
+              {
+                "match": "number"
+              }
+            ]
+          }
+        }
+      },
+      "metadata": {
+        "contentType": "application/protobuf;message=.demo.ProductResolved"
+      },
+      "pending": false,
+      "pluginConfiguration": {
+        "protobuf": {
+          "descriptorKey": "3093f6ab456bd06470bf76eb33298396",
+          "message": ".demo.ProductResolved"
+        }
+      },
+      "providerStates": [
+        {
+          "name": "Product with id `TEST_EXISTING_PRODUCT` exists",
+          "params": {
+            "id": "TEST_EXISTING_PRODUCT"
+          }
+        }
+      ],
+      "type": "Asynchronous/Messages"
+    }
+  ],
+  "metadata": {
+    "pact-go": {
+      "version": "dev"
+    },
+    "pactRust": {
+      "ffi": "0.5.12",
+      "models": "1.3.16"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    },
+    "plugins": [
+      {
+        "configuration": {
+          "3093f6ab456bd06470bf76eb33298396": {
+            "protoDescriptors": "CpAEChZwcm9kdWN0X3Jlc29sdmVkLnByb3RvEgRkZW1vIloKD1Byb2R1Y3RSZXNvbHZlZBIdCgpwcm9kdWN0X2lkGAEgASgJUglwcm9kdWN0SWQSEgoEbmFtZRgCIAEoCVIEbmFtZRIUCgVzdG9jaxgDIAEoBVIFc3RvY2tCJlokcGFjdC1jb250cmFjdC10ZXN0LWRlbW8vYW5hbHl0aWNzL3BiSuMCCgYSBAAADAEKCAoBAhIDAgANCn8KAgQAEgQIAAwBGnMgUHJvZHVjdFJlc29sdmVkIGlzIGVtaXR0ZWQgYnkgZ2F0ZXdheV9zZXJ2aWNlIHdoZW4gYSBwcm9kdWN0IGxvb2t1cAogc3VjY2VlZHMsIGFuZCBjb25zdW1lZCBieSBhbmFseXRpY3Nfc2VydmljZS4KCgoKAwQAARIDCAgXCgsKBAQAAgASAwkCGAoMCgUEAAIAARIDCQkTCgwKBQQAAgADEgMJFhcKDAoFBAACAAUSAwkCCAoLCgQEAAIBEgMKAhIKDAoFBAACAQESAwoJDQoMCgUEAAIBAxIDChARCgwKBQQAAgEFEgMKAggKCwoEBAACAhIDCwISCgwKBQQAAgIBEgMLCA0KDAoFBAACAgMSAwsQEQoMCgUEAAICBRIDCwIHCggKAQgSAwQAOwoJCgIICxIDBAA7CggKAQwSAwAAEmIGcHJvdG8z",
+            "protoFile": "syntax = \"proto3\";\n\npackage demo;\n\noption go_package = \"pact-contract-test-demo/analytics/pb\";\n\n// ProductResolved is emitted by gateway_service when a product lookup\n// succeeds, and consumed by analytics_service.\nmessage ProductResolved {\n  string product_id = 1;\n  string name = 2;\n  int32 stock = 3;\n}\n"
+          }
+        },
+        "name": "protobuf",
+        "version": "0.8.1"
+      }
+    ]
+  },
+  "provider": {
+    "name": "gateway_service"
+  }
+}

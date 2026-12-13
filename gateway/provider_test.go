@@ -5,8 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/pact-foundation/pact-go/utils"
-	"github.com/pact-foundation/pact-go/v2/provider"
+	"pact-contract-test-demo/common/test"
+
+	"github.com/pact-foundation/pact-go/v2/utils"
 	"github.com/pact-foundation/pact-go/v2/version"
 	"github.com/stretchr/testify/assert"
 )
@@ -19,17 +20,11 @@ func TestPactProvider(t *testing.T) {
 
 	go runService(port)
 
-	verifier := provider.NewVerifier()
+	suite := test.NewPactTestSuite("gateway_service")
+	suite.ServiceHostBaseURL = fmt.Sprintf("http://localhost:%d", port)
 
-	err := verifier.VerifyProvider(t, provider.VerifyRequest{
-		ProviderBaseURL: fmt.Sprintf("http://localhost:%d", port),
-		Provider:        "gateway_service",
-		ProviderVersion: "1.0.0",
-		PactFiles: []string{
-			// Use local file for simplicity, in real scenario it is usually fetched from pact-broker.
-			filepath.FromSlash("../fe/pacts/fe_service-gateway_service.json"),
-		},
-		DisableColoredOutput: true,
+	err := suite.VerifyContract(t, nil, []string{
+		filepath.FromSlash("../fe/pacts/fe_service-gateway_service.json"),
 	})
 
 	assert.NoError(t, err)

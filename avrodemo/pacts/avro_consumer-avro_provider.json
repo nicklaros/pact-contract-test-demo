@@ -1,0 +1,93 @@
+{
+  "consumer": {
+    "name": "avro_consumer"
+  },
+  "interactions": [
+    {
+      "description": "A request to get a product as Avro",
+      "pending": false,
+      "pluginConfiguration": {
+        "avro": {
+          "avroSchema": "{\"type\":\"record\",\"namespace\":\"demo\",\"name\":\"Product\",\"fields\":[{\"name\":\"id\",\"type\":\"string\"},{\"name\":\"name\",\"type\":\"string\"},{\"name\":\"stock\",\"type\":\"int\"}]}",
+          "record": "Product",
+          "schemaKey": "e678edb260c81da4a755147ee5e2fe5a"
+        }
+      },
+      "request": {
+        "method": "GET",
+        "path": "/avro"
+      },
+      "response": {
+        "body": {
+          "content": "KlRFU1RfRVhJU1RJTkdfUFJPRFVDVFRUaGUgZXhpc3RpbmcgcHJvZHVjdCB3aXRoIGEgd29uZGVyZnVsIG5hbWXKAQ==",
+          "contentType": "avro/binary;record=Product",
+          "contentTypeHint": "BINARY",
+          "encoded": "base64"
+        },
+        "headers": {
+          "content-type": [
+            "avro/binary"
+          ]
+        },
+        "matchingRules": {
+          "body": {
+            "$.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "notEmpty"
+                }
+              ]
+            },
+            "$.name": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "notEmpty"
+                }
+              ]
+            },
+            "$.stock": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "number"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      },
+      "transport": "http",
+      "type": "Synchronous/HTTP"
+    }
+  ],
+  "metadata": {
+    "pact-go": {
+      "version": "dev"
+    },
+    "pactRust": {
+      "ffi": "0.5.12",
+      "mockserver": "2.2.6",
+      "models": "1.3.16"
+    },
+    "pactSpecification": {
+      "version": "4.0"
+    },
+    "plugins": [
+      {
+        "configuration": {
+          "e678edb260c81da4a755147ee5e2fe5a": {
+            "avroSchema": "{\"type\":\"record\",\"namespace\":\"demo\",\"name\":\"Product\",\"fields\":[{\"name\":\"id\",\"type\":\"string\"},{\"name\":\"name\",\"type\":\"string\"},{\"name\":\"stock\",\"type\":\"int\"}]}"
+          }
+        },
+        "name": "avro",
+        "version": "0.1.4"
+      }
+    ]
+  },
+  "provider": {
+    "name": "avro_provider"
+  }
+}
